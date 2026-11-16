@@ -124,6 +124,43 @@
       place-items: center;
     }
     .in-arrivo { opacity: 0.7; }
+    .sblocco {
+      width: min(100% - 32px, 400px);
+      border: none;
+      border-radius: 28px;
+      padding: 24px;
+      background: var(--carta);
+      color: var(--su-sfondo);
+      font: inherit;
+    }
+    .sblocco::backdrop { background: rgb(0 0 0 / 0.4); }
+    .sblocco h2 { font-size: 1.5rem; font-weight: 700; margin: 0 0 4px; }
+    .sblocco p { color: var(--variante); margin: 0 0 16px; }
+    .sblocco input {
+      width: 100%;
+      min-height: 48px;
+      padding: 0 16px;
+      border: 2px solid var(--contorno);
+      border-radius: 16px;
+      background: var(--sfondo);
+      color: inherit;
+      font: inherit;
+    }
+    .sblocco input:focus { outline: none; border-color: var(--primario); }
+    .sblocco .errore { color: #b3261e; margin: 8px 0 0; min-height: 1.5em; }
+    @media (prefers-color-scheme: dark) { .sblocco .errore { color: #f2b8b5; } }
+    .sblocco .azioni { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+    .sblocco button {
+      min-height: 48px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 999px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sblocco .annulla { background: transparent; color: var(--primario); }
+    .sblocco .conferma { background: var(--primario); color: var(--su-primario); }
     footer {
       text-align: center;
       color: var(--variante);
@@ -184,6 +221,16 @@
         </a>
       </li>
       <li>
+        <a class="gioco" href="/blank-out/" data-protetto="f7f2a3dc8d8c2a198b50c49aa4f1133e32a1c42f5b1e497a848428f68b9a09ba" data-chiave="blankout.unlocked">
+          <img src="blank-out.svg" alt="" width="72" height="72">
+          <div class="testo">
+            <p class="nome">Blank Out</p>
+            <p class="descrizione">Diario del mal di testa: registra un attacco in 2 tocchi, offline e privato.</p>
+          </div>
+          <span class="vai" aria-hidden="true">Apri</span>
+        </a>
+      </li>
+      <li>
         <div class="gioco in-arrivo">
           <span class="segnaposto" aria-hidden="true">+</span>
           <div class="testo">
@@ -195,5 +242,64 @@
     </ul>
   </main>
   <footer>burzi.eu</footer>
+  <dialog class="sblocco" id="sblocco">
+    <form method="dialog">
+      <h2>Accesso protetto</h2>
+      <p>Inserisci la password per aprire <span id="sblocco-nome"></span>.</p>
+      <input type="password" id="sblocco-password" autocomplete="current-password" aria-label="Password" required>
+      <p class="errore" id="sblocco-errore" role="alert"></p>
+      <div class="azioni">
+        <button type="button" class="annulla" id="sblocco-annulla">Annulla</button>
+        <button type="submit" class="conferma">Apri</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    (function () {
+      var dialogo = document.getElementById('sblocco');
+      var campo = document.getElementById('sblocco-password');
+      var errore = document.getElementById('sblocco-errore');
+      var corrente = null;
+
+      function leggi(chiave) { try { return localStorage.getItem(chiave); } catch (e) { return null; } }
+      function scrivi(chiave, valore) { try { localStorage.setItem(chiave, valore); } catch (e) {} }
+
+      async function sha256(testo) {
+        var dati = new TextEncoder().encode(testo);
+        var hash = await crypto.subtle.digest('SHA-256', dati);
+        return Array.from(new Uint8Array(hash)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+      }
+
+      document.querySelectorAll('a[data-protetto]').forEach(function (link) {
+        link.addEventListener('click', function (evento) {
+          if (leggi(link.dataset.chiave) === link.dataset.protetto) return;
+          evento.preventDefault();
+          if (!dialogo.showModal || !window.crypto || !crypto.subtle) return;
+          corrente = link;
+          document.getElementById('sblocco-nome').textContent = link.querySelector('.nome').textContent;
+          campo.value = '';
+          errore.textContent = '';
+          dialogo.showModal();
+          campo.focus();
+        });
+      });
+
+      dialogo.querySelector('form').addEventListener('submit', async function (evento) {
+        evento.preventDefault();
+        if (!corrente) return;
+        var hash = await sha256(campo.value.trim().toLowerCase());
+        if (hash === corrente.dataset.protetto) {
+          scrivi(corrente.dataset.chiave, hash);
+          dialogo.close();
+          window.location.href = corrente.href;
+        } else {
+          errore.textContent = 'Password errata.';
+          campo.select();
+        }
+      });
+
+      document.getElementById('sblocco-annulla').addEventListener('click', function () { dialogo.close(); });
+    })();
+  </script>
 </body>
 </html>
